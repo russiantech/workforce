@@ -70,15 +70,16 @@ def users():
             print(f"Action: {action}, Username: {username}, User Found: {user is not None}")
 
             if user:
-                Attendance.query.filter_by(user_id=user.id).delete()
-                # user.name = user.name
-                # user.deleted = True
-                db.session.delete(user)
+                # Soft-delete only. Hard delete + cascade nullifies attendance.user_id
+                # and raises MySQL IntegrityError (user_id cannot be null).
+                user.deleted = True
+                if hasattr(user, 'online'):
+                    user.online = False
                 db.session.commit()
                 
-                flash(f'User Has Been Deleted!', 'danger')
+                flash(f'User has been deactivated.', 'danger')
                 return jsonify({ 
-                    'response': f'User deleted successfully',
+                    'response': f'User deactivated successfully',
                     'flash':'alert-danger',
                     'link': f'{referrer}'})
                 

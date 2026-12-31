@@ -107,8 +107,12 @@ def create_app():
     from web.views.daily_tasks import daily_task_views_bp
     app.register_blueprint(daily_task_views_bp)
 
-    from web.views.performance import performance_views_bp
-    app.register_blueprint(performance_views_bp)
+    try:
+        from web.views.performance import performance_views_bp
+        app.register_blueprint(performance_views_bp)
+        app.logger.info("Registered blueprint: performance_views (/performance)")
+    except Exception as e:
+        app.logger.exception("FAILED to register performance_views: %s", e)
     
     from web.views.staff_roles import roles_view_bp
     app.register_blueprint(roles_view_bp)
