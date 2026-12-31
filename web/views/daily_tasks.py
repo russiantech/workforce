@@ -22,7 +22,7 @@ daily_task_views_bp = Blueprint('daily_task_views', __name__)
 @login_required
 def daily_tasks_page():
     """Daily / duty task tracker — admins assign & track, staff manage their own."""
-    is_manager = has_role(current_user, ['admin', 'hr', 'dev', 'md'])
+    is_manager = has_role(current_user, ['admin', 'hr', 'dev', 'md', 'manager'])
     staff = []
     if is_manager:
         staff = User.query.filter_by(deleted=False).order_by(User.name).all()

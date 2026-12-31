@@ -62,8 +62,8 @@ class User(db.Model, UserMixin):
 
     notifications = db.relationship('Notification', backref='user', lazy=True)
     queries       = db.relationship('Query', backref='user', lazy=True)
-    attendance    = db.relationship('Attendance', backref='user', lazy=True)
-
+    # attendance    = db.relationship('Attendance', backref='user', lazy=True)
+    attendance = db.relationship('Attendance', backref='user', cascade='all, delete-orphan', passive_deletes=True, lazy=True)
     roles = db.relationship(
         'Role',
         secondary=user_roles,

@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Performance — Workforce{% endblock %}
+
+{% block head_extra %}
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+.pf-app {
+  --ff: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --bg: #f1f3f9; --surface: #fff; --border: #e4e9f2;
+  --text: #111827; --muted: #6b7280; --primary: #4f46e5; --primary-lt: #eef2ff;
+  --radius: 14px; --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 20px rgba(0,0,0,.05);
+  font-family: var(--ff); color: var(--text); background: var(--bg);
+  margin: -15px -15px 0; padding: 1.5rem; min-height: calc(100vh - 105px);
+}
+.pf-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.25rem; }
+.pf-header h4 { margin: 0; font-weight: 800; font-size: 1.15rem; }
+.pf-header p { margin: 0; color: var(--muted); font-size: .82rem; }
+.pf-legend {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: .85rem 1.1rem; margin-bottom: 1.1rem; font-size: .8rem; color: var(--muted);
+  box-shadow: var(--shadow);
+}
+.pf-legend strong { color: var(--text); }
+.pf-toolbar { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; align-items: center; }
+.pf-toolbar select, .pf-toolbar input {
+  border: 1px solid var(--border); border-radius: 8px; padding: .4rem .7rem; font-size: .82rem;
+  font-family: var(--ff); background: var(--surface);
+}
+.pf-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden; margin-bottom: 1.25rem;
+}
+.pf-card-head {
+  padding: .85rem 1.1rem; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap;
+}
+.pf-card-head h5 { margin: 0; font-size: .95rem; font-weight: 700; }
+.pf-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.pf-table th {
+  text-align: left; padding: .55rem .9rem; background: #f8fafc; color: var(--muted);
+  font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.pf-table td { padding: .6rem .9rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.pf-table tr:last-child td { border-bottom: none; }
+.pf-table tr:hover td { background: #fafbff; }
+.pf-table tr.clickable { cursor: pointer; }
+.badge-w {
+  display: inline-flex; align-items: center; gap: .2rem;
+  font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+  background: #eef2ff; color: #4338ca;
+}
+.badge-w.locked { background: #fef3c7; color: #92400e; }
+.badge-src {
+  font-size: .65rem; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+  background: #f3f4f6; color: #4b5563; text-transform: uppercase;
+}
+.score-pos { color: #059669; font-weight: 700; }
+.score-neg { color: #b91c1c; font-weight: 700; }
+.score-zero { color: var(--muted); }
+.rank-pill {
+  display: inline-flex; width: 26px; height: 26px; border-radius: 50%;
+  align-items: center; justify-content: center; font-size: .72rem; font-weight: 800;
+  background: var(--primary-lt); color: var(--primary);
+}
+.rank-pill.top { background: #fef3c7; color: #92400e; }
+.pf-stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; margin-bottom: 1rem; }
+@media (max-width: 768px) { .pf-stat-strip { grid-template-columns: repeat(2, 1fr); } }
+.pf-stat {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: .85rem 1rem;
+}
+.pf-stat-val { font-size: 1.35rem; font-weight: 800; line-height: 1; }
+.pf-stat-lbl { font-size: .72rem; color: var(--muted); margin-top: .2rem; }
+.pf-empty { text-align: center; padding: 2rem; color: var(--muted); font-size: .85rem; }
+.btn-ghost {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: .4rem .8rem; font-size: .8rem; font-weight: 600; cursor: pointer; font-family: var(--ff);
+}
+.btn-primary-pf {
+  background: var(--primary); color: #fff; border: none; border-radius: 8px;
+  padding: .4rem .9rem; font-size: .8rem; font-weight: 600; cursor: pointer; font-family: var(--ff);
+}
+.weight-edit {
+  width: 64px; border: 1px solid var(--border); border-radius: 6px; padding: .2rem .4rem;
+  font-size: .78rem; font-family: var(--ff);
+}
+.detail-panel { display: none; }
+.detail-panel.visible { display: block; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pf-app">
+  <div class="pf-header">
+    <div>
+      <h4>Performance tracking</h4>
+      <p>Task weights are explicit. Scores use completed / overdue weight units — nothing is scored silently.</p>
+    </div>
+    <a href="/daily-tasks" class="btn-ghost">Daily tasks</a>
+  </div>
+
+  <div class="pf-legend">
+    <strong>How rating is calculated:</strong>
+    each task has a weight (1–10).
+    <strong>+5 pts × weight</strong> when completed ·
+    <strong>−3 pts × weight</strong> when overdue.
+    Admin can lock a weight so staff cannot change it. Rubric defaults: Low ≈ 2 · Medium ≈ 3 · High ≈ 5 · Critical ≈ 8.
+  </div>
+
+  <div class="pf-toolbar">
+    <label style="font-size:.8rem;font-weight:600;margin:0;">Period</label>
+    <select id="pf-days">
+      <option value="7">Last 7 days</option>
+      <option value="30" selected>Last 30 days</option>
+      <option value="90">Last 90 days</option>
+      <option value="180">Last 180 days</option>
+    </select>
+    <label style="font-size:.8rem;font-weight:600;margin:0;">Staff</label>
+    <select id="pf-staff">
+      <option value="">All staff</option>
+      {% for u in staff %}
+      <option value="{{ u.id }}">{{ u.name or u.username }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn-primary-pf" id="pf-refresh">Refresh</button>
+  </div>
+
+  <div class="pf-stat-strip" id="pf-summary-stats">
+    <div class="pf-stat"><div class="pf-stat-val" id="statStaff">—</div><div class="pf-stat-lbl">Staff ranked</div></div>
+    <div class="pf-stat"><div class="pf-stat-val" id="statTasks">—</div><div class="pf-stat-lbl">Tasks total</div></div>
+    <div class="pf-stat"><div class="pf-stat-val" id="statWDone">—</div><div class="pf-stat-lbl">Weighted completed</div></div>
+    <div class="pf-stat"><div class="pf-stat-val" id="statTop">—</div><div class="pf-stat-lbl">Top score</div></div>
+  </div>
+
+  <div class="pf-card">
+    <div class="pf-card-head">
+      <h5>Staff performance</h5>
+      <span style="font-size:.75rem;color:var(--muted);" id="pf-period-label">Last 30 days</span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="pf-table" id="pf-staff-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Staff</th>
+            <th>Tasks</th>
+            <th>Done</th>
+            <th>Overdue</th>
+            <th>Weight done / total</th>
+            <th>Completion</th>
+            <th>Score</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="pf-staff-body">
+          <tr><td colspan="9" class="pf-empty">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="pf-card detail-panel" id="pf-detail-card">
+    <div class="pf-card-head">
+      <h5 id="pf-detail-title">Task breakdown</h5>
+      <button class="btn-ghost" id="pf-detail-close">Close</button>
+    </div>
+    <div style="padding:0 .9rem .6rem;font-size:.78rem;color:var(--muted);" id="pf-detail-formula"></div>
+    <div style="overflow-x:auto;">
+      <table class="pf-table">
+        <thead>
+          <tr>
+            <th>Task</th>
+            <th>Source</th>
+            <th>Status</th>
+            <th>Priority</th>
+            <th>Weight</th>
+            <th>Due</th>
+            <th>Score contribution</th>
+            {% if is_admin %}<th>Edit weight</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody id="pf-task-body">
+          <tr><td colspan="8" class="pf-empty">Select a staff member</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const IS_ADMIN = {{ 'true' if is_admin else 'false' }};
+let lastStaffRows = [];
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('pf-refresh').addEventListener('click', loadOverview);
+  document.getElementById('pf-days').addEventListener('change', loadOverview);
+  document.getElementById('pf-staff').addEventListener('change', () => {
+    const uid = document.getElementById('pf-staff').value;
+    if (uid) openDetail(parseInt(uid));
+    else loadOverview();
+  });
+  document.getElementById('pf-detail-close').addEventListener('click', () => {
+    document.getElementById('pf-detail-card').classList.remove('visible');
+    document.getElementById('pf-staff').value = '';
+  });
+  loadOverview();
+});
+
+async function apiFetch(url) {
+  const res = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
+  const d = await res.json();
+  if (!res.ok) throw new Error(d.error || res.statusText);
+  return d;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function loadOverview() {
+  const days = document.getElementById('pf-days').value;
+  const uid = document.getElementById('pf-staff').value;
+  document.getElementById('pf-period-label').textContent = 'Last ' + days + ' days';
+  try {
+    let url = '/api/performance?days=' + days;
+    if (uid) url += '&user_id=' + uid;
+    const d = await apiFetch(url);
+    lastStaffRows = d.staff || [];
+    renderStaffTable(lastStaffRows);
+    const totalTasks = lastStaffRows.reduce((s, r) => s + r.tasks_total, 0);
+    const totalWDone = lastStaffRows.reduce((s, r) => s + r.weighted_done, 0);
+    document.getElementById('statStaff').textContent = lastStaffRows.length;
+    document.getElementById('statTasks').textContent = totalTasks;
+    document.getElementById('statWDone').textContent = totalWDone;
+    document.getElementById('statTop').textContent = lastStaffRows.length ? lastStaffRows[0].score : 0;
+    if (uid) openDetail(parseInt(uid));
+  } catch (e) {
+    document.getElementById('pf-staff-body').innerHTML =
+      `<tr><td colspan="9" class="pf-empty">Could not load: ${esc(e.message)}</td></tr>`;
+  }
+}
+
+function renderStaffTable(rows) {
+  const body = document.getElementById('pf-staff-body');
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="9" class="pf-empty">No staff / tasks in this period</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(r => `
+    <tr class="clickable" onclick="openDetail(${r.user_id})">
+      <td><span class="rank-pill ${r.rank <= 3 ? 'top' : ''}">${r.rank}</span></td>
+      <td style="font-weight:600;">${esc(r.name)}</td>
+      <td>${r.tasks_total}</td>
+      <td>${r.tasks_done}</td>
+      <td>${r.tasks_overdue}</td>
+      <td><span class="badge-w">${r.weighted_done}</span> / ${r.weighted_total}</td>
+      <td>${r.completion_rate}%</td>
+      <td style="font-weight:800;color:var(--primary);">${r.score}</td>
+      <td><button class="btn-ghost" onclick="event.stopPropagation();openDetail(${r.user_id})">Tasks</button></td>
+    </tr>
+  `).join('');
+}
+
+async function openDetail(userId) {
+  const days = document.getElementById('pf-days').value;
+  document.getElementById('pf-staff').value = String(userId);
+  try {
+    const d = await apiFetch('/api/performance/' + userId + '/tasks?days=' + days);
+    const card = document.getElementById('pf-detail-card');
+    card.classList.add('visible');
+    document.getElementById('pf-detail-title').textContent =
+      (d.user.name || d.user.username) + ' — tasks & weights';
+    document.getElementById('pf-detail-formula').textContent =
+      'Score ' + d.summary.score + ' = ' + d.summary.score_formula;
+
+    const body = document.getElementById('pf-task-body');
+    if (!d.tasks.length) {
+      body.innerHTML = '<tr><td colspan="8" class="pf-empty">No tasks for this staff member</td></tr>';
+      return;
+    }
+    body.innerHTML = d.tasks.map(t => {
+      const contrib = t.score_contribution || 0;
+      const contribCls = contrib > 0 ? 'score-pos' : (contrib < 0 ? 'score-neg' : 'score-zero');
+      const contribLabel = contrib > 0 ? ('+' + contrib) : String(contrib);
+      const lock = t.weight_locked ? ' locked' : '';
+      const editCell = IS_ADMIN ? `
+        <td>
+          <input class="weight-edit" type="number" min="1" max="10" value="${t.weight}"
+            ${t.weight_locked && !IS_ADMIN ? 'disabled' : ''}
+            onchange="saveWeight('${t.source}', ${t.id}, this.value, ${t.weight_locked ? 'true' : 'false'})">
+          <label style="font-size:.68rem;margin-left:.25rem;">
+            <input type="checkbox" ${t.weight_locked ? 'checked' : ''}
+              onchange="saveWeight('${t.source}', ${t.id}, ${t.weight}, this.checked)"> lock
+          </label>
+        </td>` : '';
+      return `
+        <tr>
+          <td style="max-width:260px;">${esc(t.title)}</td>
+          <td><span class="badge-src">${esc(t.source)}</span></td>
+          <td>${esc(t.status)}</td>
+          <td>${esc(t.priority)}</td>
+          <td><span class="badge-w${lock}">${t.weight_locked ? '🔒 ' : ''}${t.weight}</span></td>
+          <td>${t.due_date || '—'}</td>
+          <td class="${contribCls}">${contribLabel}</td>
+          ${editCell}
+        </tr>`;
+    }).join('');
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function saveWeight(source, taskId, weight, locked) {
+  try {
+    const res = await fetch('/api/tasks/' + source + '/' + taskId + '/weight', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ weight: parseInt(weight, 10), weight_locked: !!locked }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || res.statusText);
+    const uid = document.getElementById('pf-staff').value;
+    if (uid) openDetail(parseInt(uid));
+    loadOverview();
+  } catch (e) {
+    alert('Could not update weight: ' + e.message);
+  }
+}
+</script>
+{% endblock %}

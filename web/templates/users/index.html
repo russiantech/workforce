@@ -1,5 +1,69 @@
 {% extends 'base.html' %}
-<title> {% block title %}Users . Dunistech Academy {% endblock title %}</title>
+{% block title %}Users · Dunistech Academy{% endblock %}
+
+{% macro action_buttons(user) %}
+<div class="d-flex align-items-center list-user-action">
+    <a class="btn btn-sm bg-primary" data-toggle="tooltip" data-placement="top" title="Edit"
+       href="{{ url_for('auth.update', username=user.username) }}">
+        <i class="ri-pencil-line mr-0"></i>
+    </a>
+    <button type="button" class="btn btn-sm bg-danger mr-2 btn-delete"
+            data-delete-url="{{ url_for('auth.delete_user', username=user.username) }}"
+            data-display-name="{{ user.name or user.username }}"
+            data-toggle="tooltip" data-placement="top" title="Delete">
+        <i class="ri-delete-bin-line mr-0"></i>
+    </button>
+    <button type="button" class="btn btn-sm bg-warning mr-2 btn-impersonate"
+            data-user-id="{{ user.id }}" data-toggle="tooltip" data-placement="top" title="Impersonate">
+        <i class="ri-user-line mr-0"></i>
+    </button>
+</div>
+{% endmacro %}
+
+{% macro users_table(category, section_label) %}
+<table class="table table-striped table-hover mt-4 w-100">
+    <thead>
+        <tr class="ligth">
+            <th>Profile</th>
+            <th>Name</th>
+            <th>Contact</th>
+            <th>Email</th>
+            <th style="min-width: 100px">Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% if category %}
+            {% set filtered = users | selectattr("category", "equalto", category) | list %}
+        {% else %}
+            {% set filtered = users %}
+        {% endif %}
+
+        {% for user in filtered %}
+        <tr>
+            <td class="text-center">
+                <img class="rounded img-fluid avatar-40"
+                     src="{{ user.photo or url_for('static', filename='images/logo/favicon.png') }}"
+                     alt="{{ user.name or user.username }}">
+            </td>
+            <td>{{ user.name or user.username }}</td>
+            <td>{{ user.phone or "not provided" }}</td>
+            <td>{{ user.email or "not provided" }}</td>
+            <td>{{ action_buttons(user) }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="5" class="text-center py-4">
+                <p class="text-warning mb-3">
+                    No users categorized under {{ section_label }} yet. They will appear here once categorized.
+                </p>
+                <a href="./users" class="btn btn-outline-warning">Browse users now</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
 {% block content %}
 <div class="wrapper">
     {% include 'incs/sidenav.html' %}
@@ -7,601 +71,137 @@
 
     <div class="content-page">
         <div class="container-fluid">
-
             <div class="row">
                 <div class="col-sm-12">
                     <div class="card">
                         <div class="card-header d-flex justify-content-between">
                             <div class="header-title">
-                                <h4 class="card-title">User groups or Categories . Dunis Workforce</h4>
+                                <h4 class="card-title">User Groups or Categories · Dunis Workforce</h4>
                             </div>
                         </div>
                         <div class="card-body">
-                            <p> <code>(general . staffs . student . customers )</code></p>
+                            <p><code>(general · staffs · student · customers)</code></p>
+
+                            {% set tabs = [
+                                ("general",       "General",            None),
+                                ("staff",         "Staffs (Full-time)", "staff"),
+                                ("intern-staff",  "Intern Staffs",      "intern-staff"),
+                                ("corper-staff",  "Corper Staffs",      "corper-staff"),
+                                ("student",       "Students",           "student"),
+                                ("customers",     "Customers",          "customer"),
+                            ] %}
+
                             <ul class="nav nav-pills mb-3" id="pills-tab" role="tablist">
+                                {% for tab_id, label, _ in tabs %}
                                 <li class="nav-item">
-                                    <a class="nav-link" id="pills-general-tab" data-toggle="pill" href="#pills-general"
-                                        role="tab" aria-controls="pills-general" aria-selected="false">General</a>
+                                    <a class="nav-link {{ 'active' if loop.first else '' }}"
+                                       id="pills-{{ tab_id }}-tab" data-toggle="pill"
+                                       href="#pills-{{ tab_id }}" role="tab"
+                                       aria-controls="pills-{{ tab_id }}"
+                                       aria-selected="{{ 'true' if loop.first else 'false' }}">{{ label }}</a>
                                 </li>
-                                <li class="nav-item">
-                                    <a class="nav-link active" id="pills-staff-tab" data-toggle="pill"
-                                        href="#pills-staff" role="tab" aria-controls="pills-staff"
-                                        aria-selected="true">Staffs(Full-time)</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" id="pills-intern-staff-tab" data-toggle="pill"
-                                        href="#pills-intern-staff" role="tab" aria-controls="pills-intern-staff"
-                                        aria-selected="true">Intern Staffs</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" id="pills-intern-staff-tab" data-toggle="pill"
-                                        href="#pills-corper-staff" role="tab" aria-controls="pills-corper-staff"
-                                        aria-selected="true">Corper Staffs</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" id="pills-student-tab" data-toggle="pill" href="#pills-student"
-                                        role="tab" aria-controls="pills-student" aria-selected="false">Student</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" id="pills-customers-tab" data-toggle="pill"
-                                        href="#pills-customers" role="tab" aria-controls="pills-customers"
-                                        aria-selected="false">Customers</a>
-                                </li>
+                                {% endfor %}
                             </ul>
-                            <div class="tab-content" id="pills-tabContent-2">
-                               
-                                <div class="tab-pane fade" id="pills-general" role="tabpanel"
-                                    aria-labelledby="pills-general-tab">
 
-                                    <table id="user-list-table" class="table table-striped dataTable mt-4" role="grid"
-                                        aria-describedby="user-list-page-info">
-                                        <thead>
-                                            <tr class="ligth">
-                                                <th>Profile</th>
-                                                <th>Name</th>
-                                                <th>Contact</th>
-                                                <th>Email</th>
-                                                <th style="min-width: 100px">Action</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% if users %}
-                                            {% for user in users %}
-                                            <tr>
-                                                <td class="text-center">
-                                                    <img class="rounded img-fluid avatar-40"
-                                                        src="{{user.photo or url_for('static', filename='images/logo/favicon.png' )}}"
-                                                        alt="{{ user.name or user.username }}">
-                                                </td>
-                                                <td>{{user.name or user.username}}</td>
-                                                <td>{{user.phone or "not provided"}}</td>
-                                                <td>{{user.email or "not provided"}}</td>
-                                                <td>
-                                                    <div class="flex align-items-center list-user-action">
-                                                        <a class="btn btn-sm bg-primary" data-toggle="tooltip"
-                                                            data-placement="top" title="" data-original-title="edit"
-                                                            href="{{ url_for('auth.update', username=user.username) }}">
-                                                            <i class="ri-pencil-line mr-0"></i></a>
-                                                        <button type="button"
-                                                            onclick="remove(this, '{{ user.username }}')"
-                                                            class="badge bg-warning mr-2 border-0" data-toggle="tooltip"
-                                                            data-placement="top" title="" data-original-title="Delete">
-                                                            <i class="ri-delete-bin-line mr-0"></i>
-                                                        </button>
-                                                        <button type="button" data-user-id="{{user.id}}"
-                                                            data-action="impersonate"
-                                                            class="badge bg-warning mr-2 border-0 impersonate"
-                                                            data-toggle="tooltip" data-placement="top"
-                                                            title="impersonate" data-original-title="">
-                                                            <i class="ri-user-line mr-0"></i>
-                                                        </button>
-
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                            {% endfor %}
-                                            {% endif %}
-                                        </tbody>
-                                    </table>
+                            <div class="tab-content" id="pills-tabContent">
+                                {% for tab_id, label, category in tabs %}
+                                <div class="tab-pane fade {{ 'active show' if loop.first else '' }}"
+                                     id="pills-{{ tab_id }}" role="tabpanel"
+                                     aria-labelledby="pills-{{ tab_id }}-tab">
+                                    {{ users_table(category, label) }}
                                 </div>
-
-                                <div class="tab-pane fade active show" id="pills-staff" role="tabpanel"
-                                    aria-labelledby="pills-staff-tab">
-
-                                    <table id="user-list-table" class="table table-striped dataTable mt-4" role="grid"
-                                        aria-describedby="user-list-page-info">
-                                        <thead>
-                                            <tr class="ligth">
-                                                <th>Profile</th>
-                                                <th>Name</th>
-                                                <th>Contact</th>
-                                                <th>Email</th>
-                                                <th style="min-width: 100px">Action</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-
-                                            {% if users %}
-                                            {% set staff = users | selectattr('category', 'equalto', 'staff') | list %}
-
-                                            {% if staff %}
-                                            {# If there are staffs, you can display them or take some other action #}
-                                            {% for user in users %}
-                                            {% if user.category == "staff" %}
-
-                                            <tr>
-                                                <td class="text-center">
-                                                    <img class="rounded img-fluid avatar-40"
-                                                        src="{{ user.photo or url_for('static', filename='images/logo/favicon.png' )}}"
-                                                        alt="{{ user.name or user.username }}">
-                                                </td>
-                                                <td>{{ user.name or user.username }}</td>
-                                                <td>{{ user.phone or 0 }}</td>
-                                                <td>{{ user.email or 0 }}</td>
-                                                <td>
-                                                    <div class="flex align-items-center list-user-action">
-                                                        <a class="btn btn-sm bg-primary" data-toggle="tooltip"
-                                                            data-placement="top" title="edit"
-                                                            href="{{ url_for('auth.update', username=user.username) }}">
-                                                            <i class="ri-pencil-line mr-0"></i>
-                                                        </a>
-                                                        <button type="button"
-                                                            onclick="remove(this, '{{ user.username }}')"
-                                                            class="badge bg-warning mr-2 border-0" data-toggle="tooltip"
-                                                            data-placement="top" title="Delete">
-                                                            <i class="ri-delete-bin-line mr-0"></i>
-                                                        </button>
-                                                        <button type="button" data-user-id="{{user.id}}"
-                                                            data-action="impersonate"
-                                                            class="badge bg-warning mr-2 border-0 impersonate"
-                                                            data-toggle="tooltip" data-placement="top"
-                                                            title="impersonate">
-                                                            <i class="ri-user-line mr-0"></i>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-
-                                            {% endif %}
-
-                                            {% endfor %}
-
-                                            {% else %}
-                                            <div class="card">
-                                                <div class="card-header d-flex justify-content-between">
-                                                    <div class="header-title">
-                                                        <h4 class="card-title">Staff only section</h4>
-                                                    </div>
-                                                </div>
-                                                <div class="card-body">
-                                                    <p class="text-warning">
-                                                        No users categorized under this section currently. When you
-                                                        categorize a user as a staff, they will appear here.
-                                                    </p>
-                                                    <a href="./users" class="btn mb-1 btn-outline-warning">
-                                                        Browse users now<span class="badge badge-danger ml-2">.</span>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                            {% endif %}
-                                            {% endif %}
-                                        </tbody>
-                                    </table>
-
-                                </div>
-
-                                <div class="tab-pane fade" id="pills-intern-staff" role="tabpanel"
-                                    aria-labelledby="pills-intern-staff-tab">
-                                    <table id="user-list-table" class="table table-striped dataTable mt-4" role="grid"
-                                        aria-describedby="user-list-page-info">
-                                        <thead>
-                                            <tr class="ligth">
-                                                <th>Profile</th>
-                                                <th>Name</th>
-                                                <th>Contact</th>
-                                                <th>Email</th>
-                                                <th style="min-width: 100px">Action</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-
-                                            {% if users %}
-                                            {% set staff = users | selectattr('category', 'equalto', 'intern-staff') |
-                                            list %}
-
-                                            {% if staff %}
-                                            {# If there are staffs, you can display them or take some other action #}
-                                            {% for user in users %}
-                                            {% if user.category == "intern-staff" %}
-
-                                            <tr>
-                                                <td class="text-center">
-                                                    <img class="rounded img-fluid avatar-40"
-                                                        src="{{ user.photo or url_for('static', filename='images/logo/favicon.png') }}"
-                                                        alt="{{ user.name or user.username }}">
-                                                </td>
-                                                <td>{{ user.name or user.username }}</td>
-                                                <td>{{ user.phone or 0 }}</td>
-                                                <td>{{ user.email or 0 }}</td>
-                                                <td>
-                                                    <div class="flex align-items-center list-user-action">
-                                                        <a class="btn btn-sm bg-primary" data-toggle="tooltip"
-                                                            data-placement="top" title="edit"
-                                                            href="{{ url_for('auth.update', username=user.username) }}">
-                                                            <i class="ri-pencil-line mr-0"></i>
-                                                        </a>
-                                                        <button type="button"
-                                                            onclick="remove(this, '{{ user.username }}')"
-                                                            class="badge bg-warning mr-2 border-0" data-toggle="tooltip"
-                                                            data-placement="top" title="Delete">
-                                                            <i class="ri-delete-bin-line mr-0"></i>
-                                                        </button>
-                                                        <button type="button" data-user-id="{{user.id}}"
-                                                            data-action="impersonate"
-                                                            class="badge bg-warning mr-2 border-0 impersonate"
-                                                            data-toggle="tooltip" data-placement="top"
-                                                            title="impersonate">
-                                                            <i class="ri-user-line mr-0"></i>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-
-                                            {% endif %}
-
-                                            {% endfor %}
-
-                                            {% else %}
-                                            <div class="card">
-                                                <div class="card-header d-flex justify-content-between">
-                                                    <div class="header-title">
-                                                        <h4 class="card-title">Intern Staff only Here</h4>
-                                                    </div>
-                                                </div>
-                                                <div class="card-body">
-                                                    <p class="text-warning">
-                                                        No users categorized under this section currently. When you
-                                                        categorize a user as an intern staff, they will appear here.
-                                                    </p>
-                                                    <a href="./users" class="btn mb-1 btn-outline-warning">
-                                                        Browse users now<span class="badge badge-danger ml-2">.</span>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                            {% endif %}
-                                            {% endif %}
-
-                                        </tbody>
-                                    </table>
-
-                                </div>
-
-                                <div class="tab-pane fade" id="pills-corper-staff" role="tabpanel"
-                                    aria-labelledby="pills-corper-staff-tab">
-                                    <table id="user-list-table" class="table table-striped dataTable mt-4" role="grid"
-                                        aria-describedby="user-list-page-info">
-                                        <thead>
-                                            <tr class="ligth">
-                                                <th>Profile</th>
-                                                <th>Name</th>
-                                                <th>Contact</th>
-                                                <th>Email</th>
-                                                <th style="min-width: 100px">Action</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-
-                                            {% if users %}
-                                            {% set staff = users | selectattr('category', 'equalto', 'corper-staff') |
-                                            list %}
-
-                                            {% if staff %}
-                                            {# If there are staffs, you can display them or take some other action #}
-                                            {% for user in users %}
-                                            {% if user.category == "corper-staff" %}
-
-                                            <tr>
-                                                <td class="text-center">
-                                                    <img class="rounded img-fluid avatar-40"
-                                                        src="{{ user.photo or url_for('static', filename='images/logo/favicon.png') }}"
-                                                        alt="{{ user.name or user.username }}">
-                                                </td>
-                                                <td>{{ user.name or user.username }}</td>
-                                                <td>{{ user.phone or 0 }}</td>
-                                                <td>{{ user.email or 0 }}</td>
-                                                <td>
-                                                    <div class="flex align-items-center list-user-action">
-                                                        <a class="btn btn-sm bg-primary" data-toggle="tooltip"
-                                                            data-placement="top" title="edit"
-                                                            href="{{ url_for('auth.update', username=user.username) }}">
-                                                            <i class="ri-pencil-line mr-0"></i>
-                                                        </a>
-                                                        <button type="button"
-                                                            onclick="remove(this, '{{ user.username }}')"
-                                                            class="badge bg-warning mr-2 border-0" data-toggle="tooltip"
-                                                            data-placement="top" title="Delete">
-                                                            <i class="ri-delete-bin-line mr-0"></i>
-                                                        </button>
-                                                        <button type="button" data-user-id="{{user.id}}"
-                                                            data-action="impersonate"
-                                                            class="badge bg-warning mr-2 border-0 impersonate"
-                                                            data-toggle="tooltip" data-placement="top"
-                                                            title="impersonate">
-                                                            <i class="ri-user-line mr-0"></i>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-
-                                            {% endif %}
-
-                                            {% endfor %}
-
-                                            {% else %}
-                                            <div class="card">
-                                                <div class="card-header d-flex justify-content-between">
-                                                    <div class="header-title">
-                                                        <h4 class="card-title">Intern Staff only Here</h4>
-                                                    </div>
-                                                </div>
-                                                <div class="card-body">
-                                                    <p class="text-warning">
-                                                        No users categorized under this section currently. When you
-                                                        categorize a user as an intern staff, they will appear here.
-                                                    </p>
-                                                    <a href="./users" class="btn mb-1 btn-outline-warning">
-                                                        Browse users now<span class="badge badge-danger ml-2">.</span>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                            {% endif %}
-                                            {% endif %}
-
-                                        </tbody>
-                                    </table>
-
-                                </div>
-
-                                <div class="tab-pane fade" id="pills-student" role="tabpanel"
-                                    aria-labelledby="pills-student-tab">
-                                    <table id="user-list-table" class="table table-striped dataTable mt-4" role="grid"
-                                        aria-describedby="user-list-page-info">
-                                        <thead>
-                                            <tr class="ligth">
-                                                <th>Profile</th>
-                                                <th>Name</th>
-                                                <th>Contact</th>
-                                                <th>Email</th>
-                                                <th style="min-width: 100px">Action</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% if users %}
-                                            {% set student = users | selectattr('category', 'equalto', 'student') | list
-                                            %}
-
-                                            {% if student %}
-                                            {# If there are customers, you can display them or take some other action #}
-                                            {% for user in users %}
-                                            {% if user.category == "student" %}
-
-                                            <tr>
-                                                <td class="text-center">
-                                                    <img class="rounded img-fluid avatar-40"
-                                                        src="{{ user.photo or url_for('static', filename='images/logo/favicon.png') }}"
-                                                        alt="{{ user.name or user.username }}">
-                                                </td>
-                                                <td>{{ user.name or user.username }}</td>
-                                                <td>{{ user.phone or 0 }}</td>
-                                                <td>{{ user.email or 0 }}</td>
-                                                <td>
-                                                    <div class="flex align-items-center list-user-action">
-                                                        <a class="btn btn-sm bg-primary" data-toggle="tooltip"
-                                                            data-placement="top" title="edit"
-                                                            href="{{ url_for('auth.update', username=user.username) }}">
-                                                            <i class="ri-pencil-line mr-0"></i>
-                                                        </a>
-                                                        <button type="button"
-                                                            onclick="remove(this, '{{ user.username }}')"
-                                                            class="badge bg-warning mr-2 border-0" data-toggle="tooltip"
-                                                            data-placement="top" title="Delete">
-                                                            <i class="ri-delete-bin-line mr-0"></i>
-                                                        </button>
-                                                        <button type="button" data-user-id="{{user.id}}"
-                                                            data-action="impersonate"
-                                                            class="badge bg-warning mr-2 border-0 impersonate"
-                                                            data-toggle="tooltip" data-placement="top"
-                                                            title="impersonate">
-                                                            <i class="ri-user-line mr-0"></i>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                            {% endif %}
-                                            {% endfor %}
-
-                                            {% else %}
-                                            <div class="card">
-                                                <div class="card-header d-flex justify-content-between">
-                                                    <div class="header-title">
-                                                        <h4 class="card-title">Students only section</h4>
-                                                    </div>
-                                                </div>
-                                                <div class="card-body">
-                                                    <p class="text-warning">
-                                                        No users categorized under this section currently. When you
-                                                        categorize a user as a student, they will appear here.
-                                                    </p>
-                                                    <a href="./users" class="btn mb-1 btn-outline-warning">
-                                                        Browse users now<span class="badge badge-danger ml-2">.</span>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                            {% endif %}
-                                            {% endif %}
-
-                                        </tbody>
-                                    </table>
-
-                                </div>
-
-                                <div class="tab-pane fade" id="pills-customers" role="tabpanel"
-                                    aria-labelledby="pills-customers-tab">
-                                    <table id="user-list-table" class="table table-striped dataTable mt-4" role="grid"
-                                        aria-describedby="user-list-page-info">
-                                        <thead>
-                                            <tr class="ligth">
-                                                <th>Profile</th>
-                                                <th>Name</th>
-                                                <th>Contact</th>
-                                                <th>Email</th>
-                                                <th style="min-width: 100px">Action</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-
-                                            {% if users %}
-                                            {% set customers = users | selectattr('category', 'equalto', 'customer') |
-                                            list %}
-
-                                            {% if customers %}
-                                            {# If there are customers, you can display them or take some other action #}
-                                            {% for user in users %}
-                                            {% if user.category == "customer" %}
-                                            {% set has_customer = True %}
-
-                                            <tr>
-                                                <td class="text-center">
-                                                    <img class="rounded img-fluid avatar-40"
-                                                        src="{{ user.photo or url_for('static', filename='images/logo/favicon.png') }}"
-                                                        alt="{{ user.name or user.username }}">
-                                                </td>
-                                                <td>{{ user.name or user.username }} {{has_customer}}</td>
-                                                <td>{{ user.phone or 0 }}</td>
-                                                <td>{{ user.email or 0 }}</td>
-                                                <td>
-                                                    <div class="flex align-items-center list-user-action">
-                                                        <a class="btn btn-sm bg-primary" data-toggle="tooltip"
-                                                            data-placement="top" title="edit"
-                                                            href="{{ url_for('auth.update', username=user.username) }}">
-                                                            <i class="ri-pencil-line mr-0"></i>
-                                                        </a>
-                                                        <button type="button"
-                                                            onclick="remove(this, '{{ user.username }}')"
-                                                            class="badge bg-warning mr-2 border-0" data-toggle="tooltip"
-                                                            data-placement="top" title="Delete">
-                                                            <i class="ri-delete-bin-line mr-0"></i>
-                                                        </button>
-                                                        <button type="button" data-user-id="{{user.id}}"
-                                                            data-action="impersonate"
-                                                            class="badge bg-warning mr-2 border-0 impersonate"
-                                                            data-toggle="tooltip" data-placement="top"
-                                                            title="impersonate">
-                                                            <i class="ri-user-line mr-0"></i>
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                            {% endif %}
-                                            {% endfor %}
-
-                                            {% else %}
-                                            <div class="card">
-                                                <div class="card-header d-flex justify-content-between">
-                                                    <div class="header-title">
-                                                        <h4 class="card-title">Customers only section</h4>
-                                                    </div>
-                                                </div>
-                                                <div class="card-body">
-                                                    <p class="text-warning">
-                                                        No users categorized under this section currently. When you
-                                                        categorize a user as a customer, they will appear here.
-                                                    </p>
-                                                    <a href="./users" class="btn mb-1 btn-outline-warning">
-                                                        Browse users now<span class="badge badge-danger ml-2">.</span>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                            {% endif %}
-                                            {% endif %}
-
-
-                                        </tbody>
-                                    </table>
-
-
-                                </div>
-
+                                {% endfor %}
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-
     </div>
 </div>
-<!-- Modal Edit -->
 {% include 'incs/modal.html' %}
-</div>
-
-{% endblock content %}
+{% endblock %}
 
 {% block page_js %}
-<script src="{{url_for('static', filename='js/html2pdf.bundle.min.js')}}"></script>
-
 <script>
-    $(document).ready(() => {
+document.addEventListener('DOMContentLoaded', () => {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
 
-        remove = (del_btn, username) => {
+    const notify = (msg, type = 'success') => {
+        const el = document.createElement('div');
+        el.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+        el.style.cssText = 'top:70px;right:20px;z-index:9999;';
+        el.innerHTML = `${msg}<button type="button" class="close" data-dismiss="alert">&times;</button>`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 4000);
+    };
 
-            //alert('del clicked')
-            _confirm = confirm('This User Will Be Deleted/Removed, Are You U Really Wanna Do This ?')
-
-            if (!_confirm) { return } //true/false
-
-            $('#response').html('<i class="fa fa-circle-notch fa-spin fa-1x fa-fw"></i> deleting');
-
-            del_btnhtml = $(del_btn).html()
-
-            let url = "{{request.base_url}}"
-            url += "?username=" + username + "&action=del"
-
-            // Create an AJAX request
-            var jqxhr = $.ajax({
-                url: url,
-                type: "GET", // Assuming this is a DELETE request, adjust as needed
-                headers: {
-                    "X-CSRFToken": window.csrfToken, // Include the CSRF token in the headers
-                },
-            });
-
-            jqxhr.done((r) => {
-                return console.log(r);
-                $(del_btn).closest('tr').remove()
-                $(del_btn).html(del_btnhtml); //reset spinning submit-btn
-                if ('undefined' != typeof (r.response)) {
-                    $('#response').html((r.response)).addClass(r.flash);
-                } else ($('#response').text(r).addClass('alert-success'))
-                if ("undefined" != typeof r.link) {
-                    $('#response').append(' -> <br> <a href=' + window.location.href + '> Continue Here </a>');
-                }
-            });
-
-            jqxhr.fail((er) => {
-                $('#response').text('Deletion failed for this user', er).addClass('alert-danger')
-                $(del_btn).html(del_btnhtml);
-            });
-
-            jqxhr.always(() => {
-                //alert("ajax complete");
-                $(del_btn).html('<i class="fa fa-circle-notch fa-spin fa-1x fa-fw"></i>');
-            });
-
+    const setBusy = (btn, busy) => {
+        if (busy) {
+            btn.dataset.originalHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="fa fa-circle-notch fa-spin"></i>';
+            btn.disabled = true;
+        } else {
+            btn.innerHTML = btn.dataset.originalHtml || btn.innerHTML;
+            btn.disabled = false;
         }
+    };
 
+    // ---------- Delete ----------
+    document.querySelectorAll('.btn-delete').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const name = btn.dataset.displayName;
+            if (!confirm(`"${name}" will be removed. This action cannot be undone. Continue?`)) return;
+
+            setBusy(btn, true);
+            try {
+                const res = await fetch(btn.dataset.deleteUrl, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRFToken': csrfToken, 'Accept': 'application/json' }
+                });
+                const data = await res.json().catch(() => ({}));
+
+                if (res.ok && data.success) {
+                    const row = btn.closest('tr');
+                    row.style.transition = 'opacity .3s';
+                    row.style.opacity = '0';
+                    setTimeout(() => row.remove(), 300);
+                    notify(data.message || 'User deleted.');
+                } else {
+                    notify(data.error || `Delete failed (${res.status}).`, 'danger');
+                }
+            } catch {
+                notify('Network error. Please try again.', 'danger');
+            } finally {
+                setBusy(btn, false);
+            }
+        });
     });
 
-</script>
+    // ---------- Impersonate ----------
+    document.querySelectorAll('.btn-impersonate').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            setBusy(btn, true);
+            try {
+                const res = await fetch("{{ url_for('auth.impersonate') }}", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'impersonate', user_id: Number(btn.dataset.userId) })
+                });
+                const data = await res.json().catch(() => ({}));
 
-{% endblock page_js %}
+                if (res.ok && data.success) {
+                    window.location.href = "{{ url_for('main.index') }}";
+                } else {
+                    notify(data.error || 'Impersonation failed.', 'danger');
+                }
+            } catch {
+                notify('Network error. Please try again.', 'danger');
+            } finally {
+                setBusy(btn, false);
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

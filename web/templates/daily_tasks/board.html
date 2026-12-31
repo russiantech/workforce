@@ -100,6 +100,19 @@
 .dt-progress-pill { font-size: .68rem; font-weight: 700; color: var(--muted); background: #f3f4f6; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
 
 .badge-dt { display: inline-flex; align-items: center; gap: .25rem; font-size: .66rem; font-weight: 700; padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
+.badge-weight {
+  display: inline-flex; align-items: center; gap: .2rem;
+  font-size: .66rem; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+  background: #eef2ff; color: #4338ca; white-space: nowrap;
+}
+.badge-weight.locked { background: #fef3c7; color: #92400e; }
+.weight-rubric {
+  background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+  padding: .55rem .7rem; font-size: .72rem; color: var(--muted); margin-top: .35rem;
+}
+.weight-rubric strong { color: var(--text); }
+.weight-lock-row { display: flex; align-items: center; gap: .45rem; margin-top: .45rem; font-size: .78rem; }
+
 .badge-pri-low      { background:#dcfce7; color:#15803d; }
 .badge-pri-medium   { background:#fef9c3; color:#92400e; }
 .badge-pri-high     { background:#fee2e2; color:#b91c1c; }
@@ -156,9 +169,16 @@
         <p>{% if is_manager %}Assign and track day-to-day duties for your team.{% else %}Your assigned duties — update your progress and log what you've done.{% endif %}</p>
       </div>
     </div>
-    <button class="btn-primary-dt" id="btnNewDailyTask">
-      <i class="ri-add-line"></i> {% if is_manager %}Assign Task{% else %}Add Task{% endif %}
-    </button>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+      {% if is_manager %}
+      <a href="/performance" class="btn-ghost-dt" style="text-decoration:none;display:inline-flex;align-items:center;gap:.35rem;">
+        <i class="ri-bar-chart-box-line"></i> Performance
+      </a>
+      {% endif %}
+      <button class="btn-primary-dt" id="btnNewDailyTask">
+        <i class="ri-add-line"></i> {% if is_manager %}Assign Task{% else %}Add Task{% endif %}
+      </button>
+    </div>
   </div>
 
   <div class="dt-stat-strip">
@@ -243,6 +263,24 @@
           <div class="col-6 mb-3">
             <label class="dt-modal-label">Due date</label>
             <input type="date" id="dt-due" class="form-control form-control-sm">
+          </div>
+        </div>
+        <div class="row">
+          <div class="col-6 mb-3">
+            <label class="dt-modal-label">Weight (1–10) <span style="font-weight:400;color:var(--muted)">· contributes to rating</span></label>
+            <input type="number" id="dt-weight" class="form-control form-control-sm" min="1" max="10" value="3">
+            <div class="weight-rubric" id="dt-weight-rubric">
+              <strong>Rubric:</strong> Low ≈ 2 · Medium ≈ 3 · High ≈ 5 · Critical ≈ 8.
+              Higher weight = larger share of performance score when completed (and larger penalty if overdue).
+            </div>
+          </div>
+          <div class="col-6 mb-3" id="dt-weight-lock-wrap" style="display:none;">
+            <label class="dt-modal-label">Lock weight</label>
+            <div class="weight-lock-row">
+              <input type="checkbox" id="dt-weight-locked">
+              <label for="dt-weight-locked" style="margin:0;font-weight:500;">Admin lock (staff cannot change)</label>
+            </div>
+            <div class="weight-rubric" style="margin-top:.5rem;">Only admin / MD / HR can lock. Locked weights are fixed for scoring.</div>
           </div>
         </div>
       </div>
@@ -368,6 +406,13 @@ async function loadSummary() {
     setText('statProgress', (d.counts && d.counts.in_progress) || 0);
     setText('statCompleted', (d.counts && d.counts.completed) || 0);
     setText('statOverdue', d.overdue || 0);
+    // Surface weighted contribution under completed card when available
+    const wDone = d.weighted_counts && d.weighted_counts.completed;
+    const completedCard = document.getElementById('statCompleted');
+    if (completedCard && wDone != null) {
+      const lbl = completedCard.parentElement && completedCard.parentElement.querySelector('.dt-stat-lbl');
+      if (lbl) lbl.textContent = 'Completed (W' + wDone + ')';
+    }
   } catch (e) { /* non-fatal */ }
 }
 
@@ -390,6 +435,8 @@ function renderCard(t) {
   const shown = t.assignees.slice(0, 3);
   const extra = t.assignees.length - shown.length;
 
+  const w = t.weight != null ? t.weight : 3;
+  const wLocked = !!t.weight_locked;
   return `
     <div class="dt-card" onclick="openDetailModal(${t.id})">
       <div class="dt-card-title">${esc(t.title)}</div>
@@ -399,7 +446,12 @@ function renderCard(t) {
           ${shown.map(a => `<span class="dt-av" title="${esc(a.name)}">${avatarHtml(a)}</span>`).join('')}
           ${extra > 0 ? `<span class="dt-av more">+${extra}</span>` : ''}
         </div>
-        <span class="badge-dt badge-pri-${t.priority}">${t.priority}</span>
+        <div style="display:flex;gap:.3rem;align-items:center;">
+          <span class="badge-weight ${wLocked ? 'locked' : ''}" title="${wLocked ? 'Weight locked by admin' : 'Task weight for performance score'}">
+            ${wLocked ? '🔒 ' : ''}W${w}
+          </span>
+          <span class="badge-dt badge-pri-${t.priority}">${t.priority}</span>
+        </div>
       </div>
       <div class="dt-card-foot mt-2">
         <span class="dt-due ${overdue ? 'overdue' : ''}">${t.due_date ? ('Due ' + t.due_date) : 'No due date'}</span>
@@ -417,8 +469,16 @@ async function openDetailModal(taskId) {
 
     document.getElementById('dtDetailTitle').textContent = t.title;
     document.getElementById('dtDetailDetail').textContent = t.detail;
+    const w = t.weight != null ? t.weight : 3;
+    const wLocked = !!t.weight_locked;
     document.getElementById('dtDetailMeta').innerHTML =
-      `<span class="badge-dt badge-pri-${t.priority}">${t.priority}</span> &nbsp; ${t.due_date ? 'Due ' + t.due_date : 'No due date'} ${t.assigned_by ? ' &nbsp;·&nbsp; Assigned by ' + esc(t.assigned_by.name) : ''}`;
+      `<span class="badge-weight ${wLocked ? 'locked' : ''}">${wLocked ? '🔒 ' : ''}Weight ${w}</span>
+       &nbsp; <span class="badge-dt badge-pri-${t.priority}">${t.priority}</span>
+       &nbsp; ${t.due_date ? 'Due ' + t.due_date : 'No due date'}
+       ${t.assigned_by ? ' &nbsp;·&nbsp; Assigned by ' + esc(t.assigned_by.name) : ''}
+       <div style="margin-top:.35rem;font-size:.72rem;color:#6b7280;">
+         Score impact: +${w * 5} pts if completed · −${w * 3} pts if overdue (relative to other task weights).
+       </div>`;
 
     document.getElementById('dtDetailAssignees').innerHTML = t.assignees.map(a => `
       <div class="dt-detail-assignee">
@@ -468,6 +528,7 @@ function describeActivity(a) {
     case 'assigned': return `${who}: ${esc(a.detail || 'assigned someone')}`;
     case 'unassigned': return `${who}: ${esc(a.detail || 'removed someone')}`;
     case 'status_changed': return `${who} changed status ${a.old_value ? 'from ' + STATUS_LABELS[a.old_value] + ' ' : ''}to ${STATUS_LABELS[a.new_value] || a.new_value}`;
+    case 'weight_changed': return `${who} changed weight from ${a.old_value || '?'} to ${a.new_value || '?'}`;
     case 'priority_changed': return `${who} changed priority to ${a.new_value}`;
     case 'due_date_changed': return `${who} changed the due date to ${a.new_value || 'none'}`;
     case 'log_added': return `${who} logged an update`;
@@ -506,6 +567,8 @@ async function quickStatus(id, status) {
 }
 
 // ── Create / edit modal ─────────────────────────────────────────────────
+const PRIORITY_WEIGHT_HINT = { low: 2, medium: 3, high: 5, critical: 8 };
+
 function openTaskModal(task) {
   document.getElementById('dt-id').value = task ? task.id : '';
   document.getElementById('dt-title').value = task ? (task.title || '') : '';
@@ -513,6 +576,26 @@ function openTaskModal(task) {
   document.getElementById('dt-priority').value = task ? task.priority : 'medium';
   document.getElementById('dt-due').value = task ? (task.due_date || '') : '';
   document.getElementById('dtModalTitle').textContent = task ? 'Edit Task' : (IS_MANAGER ? 'Assign Task' : 'Add Task');
+
+  const weightEl = document.getElementById('dt-weight');
+  const lockWrap = document.getElementById('dt-weight-lock-wrap');
+  const lockEl = document.getElementById('dt-weight-locked');
+  const pri = task ? task.priority : 'medium';
+  weightEl.value = task && task.weight != null ? task.weight : (PRIORITY_WEIGHT_HINT[pri] || 3);
+  lockEl.checked = !!(task && task.weight_locked);
+
+  // Staff can edit weight only when unlocked; managers always can
+  const lockedForStaff = !!(task && task.weight_locked) && !IS_MANAGER;
+  weightEl.disabled = lockedForStaff;
+  if (lockWrap) lockWrap.style.display = IS_MANAGER ? '' : 'none';
+
+  // When priority changes on a new (or unlocked) task, suggest rubric weight
+  const priEl = document.getElementById('dt-priority');
+  priEl.onchange = function () {
+    if (!weightEl.disabled && (!task || !task.weight_locked)) {
+      weightEl.value = PRIORITY_WEIGHT_HINT[priEl.value] || 3;
+    }
+  };
 
   const checkboxes = document.querySelectorAll('.dt-assignee-checkbox');
   const assignedIds = task ? task.assignees.map(a => a.user_id) : [CURRENT_USER_ID];
@@ -526,12 +609,21 @@ async function saveTask() {
   const detail = document.getElementById('dt-detail').value.trim();
   if (!detail) { toast('Please enter a task description', 'danger'); return; }
 
+  const weightEl = document.getElementById('dt-weight');
+  let weightVal = parseInt(weightEl.value, 10);
+  if (isNaN(weightVal) || weightVal < 1) weightVal = 1;
+  if (weightVal > 10) weightVal = 10;
+
   const payload = {
     title: document.getElementById('dt-title').value.trim(),
     detail,
     priority: document.getElementById('dt-priority').value,
     due_date: document.getElementById('dt-due').value || null,
+    weight: weightVal,
   };
+  if (IS_MANAGER) {
+    payload.weight_locked = document.getElementById('dt-weight-locked').checked;
+  }
   const checkboxes = document.querySelectorAll('.dt-assignee-checkbox');
   if (checkboxes.length) {
     const ids = Array.from(checkboxes).filter(cb => cb.checked).map(cb => parseInt(cb.value));

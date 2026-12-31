@@ -5,6 +5,7 @@ from flask_login import login_user, current_user, logout_user, login_required
 import sqlalchemy as sa, traceback
 from sqlalchemy.exc import OperationalError, DatabaseError
 from sqlalchemy import or_
+from web.models.attendance import Attendance
 from web.apis.errors import bad_request
 from web import bcrypt, csrf
 from web.models import db
@@ -188,7 +189,6 @@ def oauth2_callback(provider):
 @db_session_management
 @csrf.exempt
 def signin():
-
     try:
 
         # return jsonify(request.form)
@@ -251,12 +251,12 @@ def signout():
 def update(username):
     try:
         # Check if the current user has the necessary role or if they are accessing their own information
-        if not (any(role.type in ["hr", 'md', "dev"] for role in current_user.roles) or current_user.username == username):
+        if not (any(role.type in ["hr", 'admin', 'md', "dev"] for role in current_user.roles) or current_user.username == username):
             return jsonify({
                 'message': f'Hey! {current_user.name or current_user.username}, you do not have permission to access this user information.',
                 'success': False
             })
-                    
+        
         user = User.query.filter(User.username==username).first_or_404()
         form = UpdateMeForm()
         query_form = QueryForm()
@@ -396,13 +396,14 @@ def update(username):
             'form' : form, 
             "query_form" : query_form, 
             'user': user, 
-            'brand': {"name":"Dunistech academy"} }
+            'brand': {"name":"Dunistech academy"} 
+        }
         
         return render_template('auth/update.html',  **context)
 
     except Exception as e:
         current_app.logger.exception(f"Unhandled error in web/auth/routes.py: {e}")
-        print(e)
+        # print(e)
         return jsonify({"success": False, "error": str(e) }), 200
 
 
@@ -421,6 +422,38 @@ def forgot():
     elif request.method == 'GET':
         form.email.data = request.args.get('e')
     return render_template('auth/forgot.html', form=form)
+
+@auth.route("/users/<string:username>", methods=["DELETE"])
+@login_required
+@db_session_management
+def delete_user(username):
+    try:
+        if not any(r.type in ('admin', 'hr', 'md', 'dev') for r in current_user.roles):
+            return jsonify({'success': False, 'error': 'Insufficient privileges'}), 403
+
+        user = db.session.scalar(sa.select(User).where(User.username == username))
+        if not user:
+            return jsonify({'success': False, 'error': 'User not found'}), 404
+        if user.deleted:
+            return jsonify({'success': False, 'error': 'User already deleted'}), 409
+        if user.id == current_user.id:
+            return jsonify({'success': False, 'error': 'You cannot delete your own account'}), 400
+
+        # Delete related attendance records and queries
+        db.session.query(Attendance).filter_by(user_id=user.id).delete(synchronize_session=False)
+        db.session.query(Query).filter_by(user_id=user.id).delete(synchronize_session=False)
+        
+        # user.deleted = True
+        # user.online = False
+        db.session.delete(user)
+        db.session.commit()
+        current_app.logger.info(f"User {username} soft-deleted by {current_user.username}")
+        return jsonify({'success': True, 'message': f'{user.name or user.username} deleted successfully'})
+    except Exception as e:
+        current_app.logger.error(f"Error deleting user {username}: {e}")
+        db.session.rollback()
+        current_app.logger.exception(...)
+        return jsonify({'success': False, 'error': 'Server error'}), 500
 
 #->for unverified-users, notice use of 'POST' instead of 'post' before it works
 @auth.route("/unverified", methods=['post', 'get'])

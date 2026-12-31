@@ -16,4 +16,5 @@ class Attendance(db.Model):
     created = db.Column(db.DateTime(timezone=True), default=func.now())
     updated = db.Column(db.DateTime(timezone=True), default=func.now())
     deleted = db.Column(db.Boolean(), default=False)  # 0-deleted, 1-not-deleted
+    
 

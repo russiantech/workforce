@@ -51,7 +51,7 @@ from web.utils.email import send_notification_email
 
 daily_task_bp = Blueprint('daily_task_api', __name__)
 
-MANAGE_ROLES = ['admin', 'hr', 'dev', 'md']
+MANAGE_ROLES = ['admin', 'hr', 'dev', 'md', 'manager']
 VALID_STATUSES = ('pending', 'in_progress', 'completed', 'missed', 'cancelled')
 VALID_PRIORITIES = ('low', 'medium', 'high', 'critical')
 
@@ -353,14 +353,16 @@ def update_daily_task(task_id):
                 if not new_ids:
                     return jsonify({'success': False, 'error': 'A task must have at least one assignee'}), 400
 
-        # 
-        # Non-manager: weight ignored if locked
-        if not is_manager and not task.weight_locked and 'weight' in data:
-            _, max_w, _ = TaskWeightDefault.get_weight(task.priority, task.department)
-            try:
-                task.weight = max(1, min(int(data['weight']), max_w))
-            except (ValueError, TypeError):
-                pass
+        # Weight updates (staff may change only when unlocked; managers always)
+        if 'weight' in data or (is_manager and 'weight_locked' in data):
+            dept = getattr(current_user, 'department', None)
+            weight, locked = _resolve_weight(data, task=task, department=dept, is_manager=is_manager)
+            if is_manager or not task.weight_locked:
+                if task.weight != weight:
+                    _log_activity(task, 'weight_changed', old_value=str(task.weight), new_value=str(weight))
+                task.weight = weight
+            if is_manager:
+                task.weight_locked = locked
 
         # Anyone with access may update THEIR OWN progress status.
         if 'status' in data and data.get('status') in VALID_STATUSES:
