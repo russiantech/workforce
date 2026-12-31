@@ -7,4 +7,3 @@ venv/
 web/.env
 *.env
 *.log
-docs/

@@ -428,13 +428,11 @@ def forgot():
 @db_session_management
 def delete_user(username):
     """
-    Soft-delete a user account.
+    Soft-delete a user with a Core UPDATE only.
 
-    Hard-deleting a user while Attendance/Notification/etc. rows still
-    reference them causes MySQL IntegrityError (user_id cannot be null):
-    SQLAlchemy's relationship cascade issues UPDATEs that nullify FKs.
-    Soft-delete avoids that and preserves history for performance/audit.
-    Related rows are left intact (they still point at the deactivated user).
+    Never call db.session.delete(user): the Attendance relationship
+    cascade would issue UPDATE attendance SET user_id=NULL and MySQL
+    rejects that (user_id is NOT NULL).
     """
     try:
         if not any(r.type in ('admin', 'hr', 'md', 'dev') for r in current_user.roles):
@@ -448,27 +446,26 @@ def delete_user(username):
         if user.id == current_user.id:
             return jsonify({'success': False, 'error': 'You cannot delete your own account'}), 400
 
-        # Soft-delete only — do NOT db.session.delete(user). That would trigger
-        # ORM cascade UPDATEs setting attendance.user_id = NULL (NOT NULL column).
-        user.deleted = True
-        if hasattr(user, 'online'):
-            user.online = False
-        if hasattr(user, 'active'):
-            try:
-                user.active = False
-            except Exception:
-                pass
+        uid = int(user.id)
+        display = user.name or user.username
 
+        # Pure SQL — no ORM cascade, no relationship load
+        db.session.execute(
+            sa.text("UPDATE user SET deleted = 1 WHERE id = :id"),
+            {"id": uid},
+        )
         db.session.commit()
-        current_app.logger.info(f"User {username} soft-deleted by {current_user.username}")
+
+        current_app.logger.info("User %s soft-deleted by %s", username, current_user.username)
         return jsonify({
             'success': True,
-            'message': f'{user.name or user.username} deactivated successfully',
+            'message': f'{display} deactivated successfully',
         })
     except Exception as e:
         db.session.rollback()
-        current_app.logger.exception(f"Error deleting user {username}: {e}")
+        current_app.logger.exception("Error deleting user %s: %s", username, e)
         return jsonify({'success': False, 'error': 'Server error'}), 500
+
 
 #->for unverified-users, notice use of 'POST' instead of 'post' before it works
 @auth.route("/unverified", methods=['post', 'get'])

@@ -81,9 +81,12 @@ def create_app():
     from web.apis.attendance_api import attendance_bp
     app.register_blueprint(attendance_bp, url_prefix='/api')
 
-    # Start weekly attendance email scheduler
-    from web.apis.attendance_api import init_scheduler
-    init_scheduler(app)
+    # Start weekly attendance email scheduler (non-fatal if it fails)
+    try:
+        from web.apis.attendance_api import init_scheduler
+        init_scheduler(app)
+    except Exception as e:
+        app.logger.exception("Attendance scheduler failed to start (app continues): %s", e)
 
     from web.apis.dashboard_api  import dashboard_bp
     app.register_blueprint(dashboard_bp,  url_prefix='/api')

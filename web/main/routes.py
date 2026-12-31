@@ -70,11 +70,11 @@ def users():
             print(f"Action: {action}, Username: {username}, User Found: {user is not None}")
 
             if user:
-                # Soft-delete only. Hard delete + cascade nullifies attendance.user_id
-                # and raises MySQL IntegrityError (user_id cannot be null).
-                user.deleted = True
-                if hasattr(user, 'online'):
-                    user.online = False
+                # Core soft-delete — never db.session.delete(user)
+                import sqlalchemy as _sa
+                db.session.execute(
+                    _sa.update(User).where(User.id == user.id).values(deleted=True)
+                )
                 db.session.commit()
                 
                 flash(f'User has been deactivated.', 'danger')
