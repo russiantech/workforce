@@ -7,5 +7,3 @@ venv/
 web/.env
 *.env
 *.log
-*.pyc
-*.zip

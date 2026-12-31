@@ -53,6 +53,14 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 s_manager.login_view = 'auth.signin'
+s_manager.login_message_category = 'info'
+
+@s_manager.unauthorized_handler
+def _unauthorized():
+    from flask import request, redirect, url_for
+    # Never pass a broken next=None into the login URL
+    return redirect(url_for('auth.signin'))
+
 
 def configure_extensions(app):
     db.init_app(app)

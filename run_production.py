@@ -1,6 +1,7 @@
 """
 Production entry point for Workforce (Waitress WSGI).
-Used by NSSM Windows service — binds to all interfaces for LAN access.
+NSSM service runs this file. Listens on all interfaces for LAN access.
+Default port: 8000
 """
 from waitress import serve
 from web import create_app
@@ -8,11 +9,10 @@ from web import create_app
 app = create_app()
 
 if __name__ == "__main__":
-    # 0.0.0.0 = reachable on the local network; change port if needed
     serve(
         app,
         host="0.0.0.0",
-        port=5000,
+        port=8000,
         threads=8,
         channel_timeout=120,
         ident="WorkforceV2",

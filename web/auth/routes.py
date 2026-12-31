@@ -205,43 +205,45 @@ def signin():
                 user.ip = ip_adrs.user_ip()
                 db.session.commit()
                 login_user(user, remember=form.remember.data)
-                #login_user(user)
+                # Safe next: only same-origin relative paths (never the string "None")
                 next_page = request.args.get('next')
-                #return f"{current_user, form.remember.data}"
-                return redirect(next_page or url_for('main.index'))
-            else: 
+                if (
+                    not next_page
+                    or next_page in ('None', 'null', 'undefined')
+                    or not next_page.startswith('/')
+                    or next_page.startswith('//')
+                ):
+                    next_page = url_for('main.index')
+                return redirect(next_page)
+            else:
                 flash('Invalid Login Details. Try Again', 'danger')
-                return redirect(referrer)
-                # return f"Authentication failed. Reach out to admin regarding this"
+                return redirect(url_for('auth.signin'))
         return render_template('auth/signin.html', title='Sign In', form=form)
-    
+
     except OperationalError:
-        # Return a graceful error message if the database connection fails
         flash('Unable to connect to the database. Please try again.', 'danger')
-        return redirect(referrer)
-        # return jsonify({'error': 'Unable to connect to the database. Please try again later.'}), 500
-    
+        return redirect(url_for('auth.signin'))
+
     except DatabaseError:
-        # Handle other database-related errors
         flash('A database error occurred. Please contact support.', 'danger')
-        return redirect(referrer)
-        # return jsonify({'error': 'A database error occurred. Please contact support.'}), 500
-    
+        return redirect(url_for('auth.signin'))
+
     except Exception as e:
         current_app.logger.exception(f"Unhandled error in web/auth/routes.py: {e}")
-        # Handle other database-related errors
-        # loggings.error(f"{e}")
         flash('A database error occurred. Please contact support.', 'danger')
-        # return redirect(referrer)
-        return jsonify({'error': f'{e}'})
+        return redirect(url_for('auth.signin'))
     
 @auth.route("/signout")
 @login_required
 @db_session_management
 def signout():
+    if current_user.is_authenticated:
+        try:
+            current_user.online = False
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
     logout_user()
-    current_user.online = False
-    db.session.commit()
     return redirect(url_for('auth.signin'))
 
 @auth.route("/<string:username>/update", methods=['GET', 'POST'])

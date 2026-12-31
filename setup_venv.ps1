@@ -1,6 +1,4 @@
-# setup_venv.ps1 — create venv that works even when Python path has spaces
-# Run from project root:  C:\_\workforcev2
-#
+# setup_venv.ps1 - create venv and install dependencies
 #   Set-ExecutionPolicy -Scope Process Bypass -Force
 #   .\setup_venv.ps1
 
@@ -14,10 +12,12 @@ Set-Location $ProjectRoot
 
 Write-Host "==> Project: $ProjectRoot"
 
-# Prefer python on PATH
-$py = (Get-Command python -ErrorAction SilentlyContinue).Source
+$py = $null
+$cmd = Get-Command python -ErrorAction SilentlyContinue
+if ($cmd) { $py = $cmd.Source }
+
 if (-not $py) {
-    Write-Host "python not on PATH. Trying common locations..."
+    Write-Host "==> python not on PATH, searching..."
     $candidates = @(
         "C:\Python310\python.exe",
         "C:\Python311\python.exe",
@@ -29,17 +29,18 @@ if (-not $py) {
         if (Test-Path $c) { $py = $c; break }
     }
 }
-if (-not $py) { throw "No Python found. Install Python or add it to PATH." }
+
+if (-not $py) {
+    throw "No Python found. Install Python 3.10+ or add it to PATH."
+}
+
 Write-Host "==> Base Python: $py"
 & $py --version
 
-# If base path has spaces, create a junction (Python 3.10 venv bug on Windows)
-$pyDir = Split-Path (Split-Path $py -Parent) -Parent
 if ($py -match " ") {
-    Write-Host "==> Python path contains spaces — creating C:\Python310 junction if needed"
+    Write-Host "==> Path has spaces; ensuring C:\Python310 junction"
     if (-not (Test-Path "C:\Python310\python.exe")) {
         $real = Split-Path $py -Parent
-        # real install is often ...\Python310
         $installRoot = Split-Path $real -Parent
         if ($installRoot -match "Python3") {
             cmd /c mklink /J C:\Python310 "$installRoot"
@@ -49,7 +50,7 @@ if ($py -match " ") {
     }
     if (Test-Path "C:\Python310\python.exe") {
         $py = "C:\Python310\python.exe"
-        Write-Host "==> Using junction Python: $py"
+        Write-Host "==> Using junction: $py"
     }
 }
 
@@ -59,18 +60,20 @@ if (Test-Path $venvPath) {
     Remove-Item -Recurse -Force $venvPath
 }
 
-Write-Host "==> Creating venv ($VenvName)"
+Write-Host "==> Creating venv"
 & $py -m pip install --upgrade pip virtualenv
 & $py -m virtualenv $venvPath
-if (-not (Test-Path (Join-Path $venvPath "Scripts\python.exe"))) {
+
+$venvPy = Join-Path $venvPath "Scripts\python.exe"
+if (-not (Test-Path $venvPy)) {
     throw "venv creation failed"
 }
 
-$venvPy = Join-Path $venvPath "Scripts\python.exe"
 Write-Host "==> Installing requirements"
 & $venvPy -m pip install --upgrade pip
-if (Test-Path (Join-Path $ProjectRoot "requirements.txt")) {
-    & $venvPy -m pip install -r (Join-Path $ProjectRoot "requirements.txt")
+$req = Join-Path $ProjectRoot "requirements.txt"
+if (Test-Path $req) {
+    & $venvPy -m pip install -r $req
 }
 & $venvPy -m pip install waitress python-slugify authlib
 
@@ -81,5 +84,5 @@ Write-Host ""
 Write-Host "Done. Activate with:" -ForegroundColor Green
 Write-Host "  .\venv\Scripts\Activate.ps1"
 Write-Host "Then test:"
-Write-Host "  python app.py"
 Write-Host "  python run_production.py"
+Write-Host "  (listens on http://0.0.0.0:8000)"

@@ -15,5 +15,5 @@ def site_map():
 
 if __name__ == '__main__':
     # app.run(debug=True, port=8000, host='localhost')
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(host='0.0.0.0', port=8000, debug=True)
     # app.run("localhost", 8000, True, True)
