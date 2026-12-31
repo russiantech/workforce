@@ -428,11 +428,10 @@ def forgot():
 @db_session_management
 def delete_user(username):
     """
-    Soft-delete a user with a Core UPDATE only.
+    Permanent (hard) delete of a user and dependent rows.
 
-    Never call db.session.delete(user): the Attendance relationship
-    cascade would issue UPDATE attendance SET user_id=NULL and MySQL
-    rejects that (user_id is NOT NULL).
+    Child rows that reference user.id are DELETE'd with Core SQL first.
+    We never UPDATE ... SET user_id = NULL (MySQL rejects NOT NULL FKs).
     """
     try:
         if not any(r.type in ('admin', 'hr', 'md', 'dev') for r in current_user.roles):
@@ -441,30 +440,55 @@ def delete_user(username):
         user = db.session.scalar(sa.select(User).where(User.username == username))
         if not user:
             return jsonify({'success': False, 'error': 'User not found'}), 404
-        if user.deleted:
-            return jsonify({'success': False, 'error': 'User already deleted'}), 409
         if user.id == current_user.id:
             return jsonify({'success': False, 'error': 'You cannot delete your own account'}), 400
 
         uid = int(user.id)
         display = user.name or user.username
 
-        # Pure SQL — no ORM cascade, no relationship load
-        db.session.execute(
-            sa.text("UPDATE user SET deleted = 1 WHERE id = :id"),
-            {"id": uid},
-        )
+        # Prevent ORM relationship cascade from touching this instance
+        db.session.expunge(user)
+
+        child_sql = [
+            "DELETE FROM attendance WHERE user_id = :id",
+            "DELETE FROM notification WHERE user_id = :id",
+            "DELETE FROM query WHERE user_id = :id",
+            "DELETE FROM daily_task_assignee WHERE user_id = :id",
+            "DELETE FROM daily_task_log WHERE user_id = :id",
+            "DELETE FROM daily_task_activity WHERE user_id = :id",
+            "DELETE FROM task_activity WHERE user_id = :id",
+            "DELETE FROM task_comment WHERE user_id = :id",
+            "DELETE FROM staff_role_assignment WHERE user_id = :id",
+            "DELETE FROM project_member WHERE user_id = :id",
+            "DELETE FROM temporary_task WHERE assigned_to = :id OR assigned_by = :id",
+            "UPDATE task SET assigned_to_id = NULL WHERE assigned_to_id = :id",
+            "DELETE FROM task WHERE user_id = :id",
+            "DELETE FROM assigned_task WHERE user_id = :id OR assigned_to_id = :id OR assigned_by_id = :id",
+            "DELETE FROM user_roles WHERE user_id = :id",
+        ]
+
+        for sql in child_sql:
+            try:
+                with db.session.begin_nested():
+                    db.session.execute(sa.text(sql), {"id": uid})
+            except Exception as child_err:
+                current_app.logger.warning(
+                    "delete_user: skipped statement (%s): %s",
+                    sql[:40], child_err,
+                )
+
+        db.session.execute(sa.text("DELETE FROM user WHERE id = :id"), {"id": uid})
         db.session.commit()
 
-        current_app.logger.info("User %s soft-deleted by %s", username, current_user.username)
+        current_app.logger.info("User %s permanently deleted by %s", username, current_user.username)
         return jsonify({
             'success': True,
-            'message': f'{display} deactivated successfully',
+            'message': f'{display} permanently deleted',
         })
     except Exception as e:
         db.session.rollback()
         current_app.logger.exception("Error deleting user %s: %s", username, e)
-        return jsonify({'success': False, 'error': 'Server error'}), 500
+        return jsonify({'success': False, 'error': f'Server error: {e}'}), 500
 
 
 #->for unverified-users, notice use of 'POST' instead of 'post' before it works

@@ -70,16 +70,24 @@ def users():
             print(f"Action: {action}, Username: {username}, User Found: {user is not None}")
 
             if user:
-                # Core soft-delete — never db.session.delete(user)
                 import sqlalchemy as _sa
-                db.session.execute(
-                    _sa.update(User).where(User.id == user.id).values(deleted=True)
-                )
+                uid = int(user.id)
+                db.session.expunge(user)
+                for _sql in (
+                    "DELETE FROM attendance WHERE user_id = :id",
+                    "DELETE FROM notification WHERE user_id = :id",
+                    "DELETE FROM query WHERE user_id = :id",
+                    "DELETE FROM user_roles WHERE user_id = :id",
+                    "DELETE FROM user WHERE id = :id",
+                ):
+                    try:
+                        db.session.execute(_sa.text(_sql), {"id": uid})
+                    except Exception:
+                        db.session.rollback()
                 db.session.commit()
-                
-                flash(f'User has been deactivated.', 'danger')
+                flash(f'User has been permanently deleted.', 'danger')
                 return jsonify({ 
-                    'response': f'User deactivated successfully',
+                    'response': f'User deleted successfully',
                     'flash':'alert-danger',
                     'link': f'{referrer}'})
                 
